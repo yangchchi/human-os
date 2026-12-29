@@ -1,0 +1,133 @@
+---
+import '../styles/global.css';
+import Icon from '../components/Icon.astro';
+import { categories, categoryUrl } from '../lib/categories';
+import { listPosts } from '../lib/posts';
+import { canWrite, site } from '../lib/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+  current?: string;
+}
+
+const { title, description = site.description, current } = Astro.props;
+const pageTitle = title ? `${title} · ${site.title}` : `${site.title} · ${site.subtitle}`;
+const posts = listPosts();
+const links = [
+  { id: 'prologue', href: '/', label: '序章', count: undefined as number | undefined },
+  ...categories.map((c) => ({
+    id: c.id,
+    href: categoryUrl(c.id),
+    label: c.name,
+    count: posts.filter((p) => p.category === c.id).length,
+  })),
+];
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <script is:inline>
+      (() => {
+        let theme = null;
+        try {
+          theme = localStorage.getItem('theme');
+        } catch {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到正文</a>
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="/">
+          <img src="/logo.png" alt="" width="28" height="28" />
+          {site.title}
+        </a>
+        <nav class="nav" aria-label="目录导航">
+          {
+            links.map((l) => (
+              <a href={l.href} aria-current={current === l.id ? 'page' : undefined}>
+                <Icon name={l.id} />
+                {l.label}
+                {l.count !== undefined && <span class="nav-count">{l.count}</span>}
+              </a>
+            ))
+          }
+        </nav>
+        <div class="header-actions">
+          <a class="icon-btn" href="/search/" aria-label="搜索" title="搜索"><Icon name="search" size={18} /></a>
+          <button class="icon-btn theme-toggle" type="button" aria-label="切换深浅色" title="切换深浅色">
+            <Icon name="moon" size={18} class="moon" />
+            <Icon name="sun" size={18} class="sun" />
+          </button>
+          {
+            canWrite && (
+              <a class="btn btn-outline btn-sm" href="/write/">
+                <Icon name="pen" />
+                写作
+              </a>
+            )
+          }
+        </div>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <ul class="footer-motto">
+          <li>看透规律</li>
+          <li>理解人性</li>
+          <li>善用技术</li>
+          <li>认真生活</li>
+        </ul>
+        <p>{site.title} · {site.english}</p>
+      </div>
+    </footer>
+    <script>
+      const root = document.documentElement;
+      const media = matchMedia('(prefers-color-scheme: dark)');
+      const stored = () => {
+        try {
+          return localStorage.getItem('theme');
+        } catch {
+          return null;
+        }
+      };
+      document.querySelector('.theme-toggle')?.addEventListener('click', () => {
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.classList.add('theme-switching');
+        root.dataset.theme = next;
+        void root.offsetHeight;
+        requestAnimationFrame(() => root.classList.remove('theme-switching'));
+        try {
+          localStorage.setItem('theme', next);
+        } catch {}
+      });
+      media.addEventListener('change', (e) => {
+        if (!stored()) root.dataset.theme = e.matches ? 'dark' : 'light';
+      });
+      const header = document.querySelector('.site-header');
+      const onScroll = () => header?.classList.toggle('scrolled', scrollY > 8);
+      addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+      const nav = document.querySelector<HTMLElement>('.nav');
+      const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (nav && active && nav.scrollWidth > nav.clientWidth) {
+        nav.scrollLeft = active.offsetLeft - nav.offsetLeft - 16;
+      }
+    </script>
+  </body>
+</html>

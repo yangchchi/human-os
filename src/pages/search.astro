@@ -1,0 +1,173 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { categories } from '../lib/categories';
+
+const suggestions = categories.map((c) => c.tags[0]);
+---
+
+<Base title="搜索">
+  <div class="narrow page">
+    <div class="section-head">
+      <h1>搜索<span class="light">在所有思考中查找</span></h1>
+    </div>
+    <form role="search" id="search-form">
+      <label class="sr-only" for="q">搜索关键词</label>
+      <Icon name="search" size={20} class="search-icon" />
+      <input id="q" name="q" type="search" placeholder="输入关键词，例如 熵增、欲望、自由" autocomplete="off" autofocus />
+    </form>
+    <div class="suggest">
+      <p>你可以这样搜</p>
+      <div class="chips">
+        {
+          suggestions.map((s) => (
+            <button class="chip" type="button" data-q={s}>
+              <Icon name="spark" />
+              {s}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <ul class="post-list rows" id="results"></ul>
+  </div>
+</Base>
+
+<script>
+  import { searchEntries, type SearchEntry } from '../lib/search';
+
+  const form = document.getElementById('search-form') as HTMLFormElement;
+  const input = document.getElementById('q') as HTMLInputElement;
+  const status = document.getElementById('status')!;
+  const results = document.getElementById('results')!;
+  let entries: SearchEntry[] | null = null;
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  };
+
+  function highlight(node: HTMLElement, text: string, terms: string[]) {
+    const pattern = new RegExp(`(${terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+    text.split(pattern).forEach((part, i) => node.append(i % 2 ? el('mark', '', part) : part));
+  }
+
+  function run() {
+    const query = input.value.trim();
+    const url = new URL(location.href);
+    if (query) url.searchParams.set('q', query);
+    else url.searchParams.delete('q');
+    history.replaceState(null, '', url);
+    results.replaceChildren();
+    if (!entries) return;
+    if (!query) {
+      status.textContent = '可搜索标题、摘要、标签和正文，多个关键词用空格分隔。';
+      return;
+    }
+    const found = searchEntries(entries, query);
+    status.textContent = found.length ? `找到 ${found.length} 篇` : `没有找到与「${query}」相关的内容`;
+    const terms = query.split(/\s+/);
+    for (const r of found) {
+      const li = el('li', 'post-item');
+      const top = el('div', 'post-top');
+      top.append(el('span', 'badge', r.category));
+      if (r.date) top.append(el('time', '', r.date.replaceAll('-', '.')));
+      const h3 = el('h3');
+      const a = el('a');
+      a.href = r.url;
+      highlight(a, r.title, terms);
+      h3.append(a);
+      const p = el('p');
+      highlight(p, r.snippet, terms);
+      li.append(top, h3, p);
+      if (r.tags.length) {
+        const meta = el('div', 'meta');
+        meta.append(...r.tags.map((t) => el('span', '', `#${t}`)));
+        li.append(meta);
+      }
+      results.append(li);
+    }
+  }
+
+  input.value = new URLSearchParams(location.search).get('q') ?? '';
+  input.addEventListener('input', run);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) =>
+    b.addEventListener('click', () => {
+      input.value = b.dataset.q ?? '';
+      run();
+    }),
+  );
+  status.textContent = '正在载入…';
+  fetch('/search-index.json')
+    .then((r) => {
+      if (!r.ok) throw new Error();
+      return r.json();
+    })
+    .then((data: SearchEntry[]) => {
+      entries = data;
+      run();
+    })
+    .catch(() => {
+      status.textContent = '搜索索引载入失败，请刷新页面重试。';
+    });
+</script>
+
+<style>
+  .page {
+    padding: 56px 0 60px;
+  }
+  form {
+    position: relative;
+  }
+  form :global(.search-icon) {
+    position: absolute;
+    left: 18px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--accent);
+    pointer-events: none;
+  }
+  input {
+    height: 56px;
+    padding-left: 50px;
+    border-radius: 16px;
+    box-shadow: inset 0 0 0 1px var(--accent-ring), var(--shadow);
+    font-size: 17px;
+  }
+  .suggest {
+    margin-top: 24px;
+  }
+  .suggest p {
+    margin-bottom: 12px;
+    font-size: 15px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .status {
+    margin: 28px 0 14px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #results :global(mark) {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 3px;
+  }
+</style>

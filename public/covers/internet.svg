@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="bg" cx=".5" cy=".4" r=".8">
+      <stop offset="0" stop-color="#1d4d63"/>
+      <stop offset=".55" stop-color="#0c2433"/>
+      <stop offset="1" stop-color="#061018"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <g fill="none" stroke="#8fd4ea" stroke-opacity=".35">
+    <circle cx="400" cy="300" r="90"/>
+    <circle cx="400" cy="300" r="160"/>
+    <circle cx="400" cy="300" r="230"/>
+    <path d="M400 70v460M170 300h460"/>
+    <ellipse cx="400" cy="300" rx="230" ry="90"/>
+    <ellipse cx="400" cy="300" rx="90" ry="230"/>
+  </g>
+  <g fill="#d7f4ff">
+    <circle cx="400" cy="140" r="6"/>
+    <circle cx="560" cy="230" r="5"/>
+    <circle cx="540" cy="400" r="6"/>
+    <circle cx="280" cy="390" r="5"/>
+    <circle cx="250" cy="220" r="6"/>
+    <circle cx="400" cy="300" r="8"/>
+  </g>
+  <g stroke="#d7f4ff" stroke-opacity=".55">
+    <line x1="400" y1="140" x2="560" y2="230"/>
+    <line x1="560" y1="230" x2="540" y2="400"/>
+    <line x1="540" y1="400" x2="280" y2="390"/>
+    <line x1="280" y1="390" x2="250" y2="220"/>
+    <line x1="250" y1="220" x2="400" y2="140"/>
+    <line x1="400" y1="300" x2="400" y2="140"/>
+    <line x1="400" y1="300" x2="560" y2="230"/>
+    <line x1="400" y1="300" x2="540" y2="400"/>
+    <line x1="400" y1="300" x2="280" y2="390"/>
+    <line x1="400" y1="300" x2="250" y2="220"/>
+  </g>
+</svg>

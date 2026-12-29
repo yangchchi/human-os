@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="页面不存在">
+  <div class="narrow page">
+    <p class="code gradient-text">404</p>
+    <h1>此处无字</h1>
+    <p class="desc">你要找的页面不存在，或者已经被移走。</p>
+    <a class="btn btn-primary" href="/">回到序章</a>
+  </div>
+</Base>
+
+<style>
+  .page {
+    padding: 100px 0;
+    text-align: center;
+  }
+  .code {
+    display: inline-block;
+    font-size: 96px;
+    font-weight: 200;
+    line-height: 1.1;
+  }
+  h1 {
+    margin: 12px 0 8px;
+    font-size: 28px;
+    font-weight: 400;
+  }
+  .desc {
+    color: var(--muted);
+  }
+  .btn {
+    margin-top: 28px;
+  }
+</style>

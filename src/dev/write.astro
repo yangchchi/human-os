@@ -1,0 +1,543 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { categories } from '../lib/categories';
+---
+
+<Base title="写作">
+  <div class="container page">
+    <header class="top">
+      <div>
+        <h1 id="heading">新的一篇</h1>
+      </div>
+      <div class="actions">
+        <button class="btn btn-danger" id="delete" type="button" hidden><Icon name="trash" />删除</button>
+        <a class="btn" id="cancel" href="/">取消</a>
+        <button class="btn btn-primary" id="save" type="submit" form="editor"><Icon name="check" />保存</button>
+      </div>
+    </header>
+
+    <p class="error" id="error" role="alert" hidden></p>
+
+    <form id="editor" novalidate>
+      <div class="card meta-card">
+      <div class="fields">
+        <label class="field grow">
+          <span>标题</span>
+          <input id="title" name="title" maxlength="120" required placeholder="这一篇想谈什么" />
+        </label>
+        <label class="field">
+          <span>目录</span>
+          <select id="category" name="category">
+            {categories.map((c) => <option value={c.id}>{c.number} {c.name} · {c.question}</option>)}
+          </select>
+        </label>
+        <label class="field">
+          <span>日期</span>
+          <input id="date" name="date" type="date" required />
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="sr-only">摘要</span>
+        <input id="summary" name="summary" maxlength="200" placeholder="摘要" />
+      </label>
+
+      <fieldset class="field">
+        <legend class="sr-only">主题标签</legend>
+        <div class="tag-row">
+          <div class="tags" id="tags"></div>
+          <div class="custom-tag">
+            <input id="new-tag" maxlength="20" placeholder="新标签" aria-label="新标签" />
+            <button class="btn btn-sm" id="add-tag" type="button">添加</button>
+          </div>
+        </div>
+      </fieldset>
+      </div>
+
+      <div class="workspace">
+        <div class="pane-head">
+          <div class="view-switch" role="tablist" aria-label="正文显示">
+            <button class="btn btn-sm" id="show-source" type="button" role="tab" aria-selected="true" aria-controls="source-pane">原文</button>
+            <button class="btn btn-sm" id="show-preview" type="button" role="tab" aria-selected="false" aria-controls="preview">预览</button>
+          </div>
+          <div class="pane-tools">
+            <button class="btn btn-sm" id="insert-image" type="button"><Icon name="image" />插入图片</button>
+            <span id="count">0 字</span>
+          </div>
+        </div>
+        <input id="image-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden />
+        <div id="source-pane">
+          <label class="sr-only" for="body">正文</label>
+          <textarea id="body" name="body" placeholder="用 Markdown 书写。&#10;&#10;## 小标题&#10;&#10;正文……&#10;&#10;![说明](/images/图片.png)"></textarea>
+        </div>
+        <div class="prose preview" id="preview" role="tabpanel" hidden></div>
+      </div>
+    </form>
+  </div>
+</Base>
+
+<script>
+  import { getCategory } from '../lib/categories';
+  import { renderMarkdown } from '../lib/markdown';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const form = $<HTMLFormElement>('editor');
+  const title = $<HTMLInputElement>('title');
+  const category = $<HTMLSelectElement>('category');
+  const date = $<HTMLInputElement>('date');
+  const summary = $<HTMLInputElement>('summary');
+  const body = $<HTMLTextAreaElement>('body');
+  const newTag = $<HTMLInputElement>('new-tag');
+  const tagsEl = $('tags');
+  const preview = $('preview');
+  const count = $('count');
+  const error = $('error');
+  const imageFile = $<HTMLInputElement>('image-file');
+  const insertImage = $<HTMLButtonElement>('insert-image');
+  const sourcePane = $('source-pane');
+  const showSource = $<HTMLButtonElement>('show-source');
+  const showPreview = $<HTMLButtonElement>('show-preview');
+  const save = $<HTMLButtonElement>('save');
+  const del = $<HTMLButtonElement>('delete');
+  const cancel = $<HTMLAnchorElement>('cancel');
+
+  const params = new URLSearchParams(location.search);
+  const initialCategory = getCategory(params.get('category'));
+  const editSlug = params.get('slug');
+  const editing = initialCategory && editSlug ? { category: initialCategory.id, slug: editSlug } : null;
+  const apiUrl = editing
+    ? `/api/posts?category=${editing.category}&slug=${encodeURIComponent(editing.slug)}`
+    : '/api/posts';
+
+  let selected = new Set<string>();
+  let custom: string[] = [];
+  let dirty = false;
+  let busy = false;
+
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  function showError(message: string) {
+    error.textContent = message;
+    error.hidden = !message;
+    if (message) error.scrollIntoView({ block: 'nearest' });
+  }
+
+  function renderTags() {
+    const preset = getCategory(category.value)!.tags;
+    const all = [...new Set([...preset, ...custom, ...selected])];
+    tagsEl.replaceChildren(
+      ...all.map((tag) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tag';
+        b.textContent = tag;
+        b.setAttribute('aria-pressed', String(selected.has(tag)));
+        b.addEventListener('click', () => {
+          if (selected.has(tag)) selected.delete(tag);
+          else selected.add(tag);
+          b.setAttribute('aria-pressed', String(selected.has(tag)));
+          dirty = true;
+        });
+        return b;
+      }),
+    );
+  }
+
+  function renderPreview() {
+    const value = body.value;
+    count.textContent = `${value.replace(/\s/g, '').length} 字`;
+    if (value.trim()) preview.innerHTML = renderMarkdown(value).html;
+    else preview.innerHTML = '<p class="placeholder">预览会显示在这里。</p>';
+  }
+
+  function setView(previewing: boolean) {
+    sourcePane.hidden = previewing;
+    preview.hidden = !previewing;
+    showSource.setAttribute('aria-selected', String(!previewing));
+    showPreview.setAttribute('aria-selected', String(previewing));
+    showSource.classList.toggle('btn-primary', !previewing);
+    showPreview.classList.toggle('btn-primary', previewing);
+    if (previewing) renderPreview();
+  }
+
+  function addTag() {
+    const tag = newTag.value.trim().replace(/^#/, '');
+    if (!tag) return;
+    if (!custom.includes(tag)) custom.push(tag);
+    selected.add(tag);
+    newTag.value = '';
+    dirty = true;
+    renderTags();
+    newTag.focus();
+  }
+
+  async function request(url: string, method: string, data?: unknown) {
+    const res = await fetch(url, {
+      method,
+      headers: data ? { 'content-type': 'application/json' } : undefined,
+      body: data ? JSON.stringify(data) : undefined,
+    });
+    if (res.status === 204) return null;
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error ?? '请求失败');
+    return json;
+  }
+
+  function setBusy(value: boolean) {
+    busy = value;
+    save.disabled = value;
+    del.disabled = value;
+    insertImage.disabled = value;
+  }
+
+  function leave(url: string) {
+    dirty = false;
+    location.href = url;
+  }
+
+  function insertText(text: string) {
+    const start = body.selectionStart;
+    const end = body.selectionEnd;
+    const before = body.value.slice(0, start);
+    const after = body.value.slice(end);
+    const prefix = before && !before.endsWith('\n') ? '\n\n' : before && !before.endsWith('\n\n') ? '\n' : '';
+    const suffix = after && !after.startsWith('\n') ? '\n\n' : '';
+    const inserted = `${prefix}${text}${suffix}`;
+    body.value = `${before}${inserted}${after}`;
+    const cursor = before.length + inserted.length;
+    body.setSelectionRange(cursor, cursor);
+    dirty = true;
+    renderPreview();
+    if (!preview.hidden) return;
+    body.focus();
+  }
+
+  async function uploadImage(file: File) {
+    const data = new FormData();
+    data.set('file', file, file.name || 'image.png');
+    const res = await fetch('/api/images', { method: 'POST', body: data });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error ?? '图片上传失败');
+    insertText(json.markdown);
+  }
+
+  async function uploadImages(files: File[]) {
+    if (!files.length || busy) return;
+    showError('');
+    setBusy(true);
+    try {
+      for (const file of files) await uploadImage(file);
+    } catch (err) {
+      showError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function imageFiles(list: FileList | File[] | null | undefined) {
+    return [...(list ?? [])].filter((file) => file.type.startsWith('image/'));
+  }
+
+  form.addEventListener('input', (e) => {
+    if (e.target !== newTag) dirty = true;
+    showError('');
+  });
+  category.addEventListener('change', renderTags);
+  let timer: number | undefined;
+  body.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(renderPreview, 120);
+  });
+  showSource.addEventListener('click', () => setView(false));
+  showPreview.addEventListener('click', () => setView(true));
+  insertImage.addEventListener('click', () => imageFile.click());
+  imageFile.addEventListener('change', () => {
+    const files = imageFiles(imageFile.files);
+    imageFile.value = '';
+    uploadImages(files);
+  });
+  body.addEventListener('paste', (e) => {
+    const files = imageFiles(e.clipboardData?.files);
+    if (!files.length) return;
+    e.preventDefault();
+    uploadImages(files);
+  });
+  body.addEventListener('dragover', (e) => {
+    if ([...(e.dataTransfer?.items ?? [])].some((item) => item.kind === 'file')) e.preventDefault();
+  });
+  body.addEventListener('drop', (e) => {
+    const files = imageFiles(e.dataTransfer?.files);
+    if (!files.length) return;
+    e.preventDefault();
+    uploadImages(files);
+  });
+  $('add-tag').addEventListener('click', addTag);
+  newTag.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      addTag();
+    }
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    showError('');
+    if (!title.value.trim()) {
+      showError('请填写标题');
+      title.focus();
+      return;
+    }
+    if (!date.value) {
+      showError('请填写有效的日期');
+      date.focus();
+      return;
+    }
+    setBusy(true);
+    try {
+      const post = await request(apiUrl, editing ? 'PUT' : 'POST', {
+        category: category.value,
+        title: title.value,
+        date: date.value,
+        summary: summary.value,
+        tags: [...selected],
+        body: body.value,
+      });
+      leave(post.url);
+    } catch (err) {
+      showError((err as Error).message);
+      setBusy(false);
+    }
+  });
+
+  del.addEventListener('click', async () => {
+    if (!editing || busy || !confirm(`确定删除「${title.value}」吗？删除后无法恢复。`)) return;
+    setBusy(true);
+    try {
+      await request(apiUrl, 'DELETE');
+      leave(`/${editing.category}/`);
+    } catch (err) {
+      showError((err as Error).message);
+      setBusy(false);
+    }
+  });
+
+  addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  addEventListener('beforeunload', (e) => {
+    if (dirty) e.preventDefault();
+  });
+
+  category.value = initialCategory?.id ?? category.value;
+  date.value = today();
+  const initialTag = params.get('tag');
+  if (initialTag) selected.add(initialTag);
+  if (initialCategory) cancel.href = `/${initialCategory.id}/`;
+  renderTags();
+  renderPreview();
+  setView(false);
+
+  if (editing) {
+    $('heading').textContent = '编辑文章';
+    setBusy(true);
+    request(apiUrl, 'GET')
+      .then((post) => {
+        title.value = post.title;
+        category.value = post.category;
+        date.value = post.date;
+        summary.value = post.rawSummary;
+        body.value = post.body;
+        selected = new Set(post.tags);
+        custom = post.tags.filter((t: string) => !getCategory(post.category)!.tags.includes(t));
+        cancel.href = post.url;
+        del.hidden = false;
+        renderTags();
+        renderPreview();
+        dirty = false;
+        setBusy(false);
+      })
+      .catch((err) => {
+        showError(err.message);
+        form.hidden = true;
+      });
+  }
+</script>
+
+<style>
+  .page {
+    padding: 20px 0 40px;
+  }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 400;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+  .error {
+    margin-bottom: 20px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 40%, transparent);
+    color: var(--danger);
+    font-size: 14px;
+  }
+  form {
+    display: grid;
+    gap: 12px;
+  }
+  .meta-card {
+    display: grid;
+    gap: 10px;
+    padding: 14px 16px;
+    border-radius: 16px;
+  }
+  .fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .grow {
+    flex: 1 1 320px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .field > span,
+  legend,
+  .pane-head {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  legend {
+    padding: 0;
+    margin: 0;
+  }
+  .meta-card input,
+  .meta-card select {
+    height: 40px;
+    padding-block: 0;
+    background: var(--bg);
+  }
+  #title {
+    font-size: 17px;
+    font-weight: 500;
+  }
+  .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .custom-tag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .custom-tag input {
+    width: 108px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 32px;
+    font-size: 13px;
+  }
+  .workspace {
+    display: grid;
+    gap: 8px;
+  }
+  .pane-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+  }
+  .view-switch {
+    display: flex;
+    gap: 8px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  #source-pane,
+  .preview {
+    min-width: 0;
+  }
+  textarea {
+    width: 100%;
+  }
+  .pane-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .pane-head .pane-tools span {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  textarea,
+  .preview {
+    min-height: 60vh;
+    padding: 24px;
+    border-radius: 16px;
+  }
+  textarea {
+    resize: vertical;
+    line-height: 1.9;
+    font-size: 16px;
+  }
+  .preview {
+    max-height: 80vh;
+    overflow-y: auto;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+    font-size: 16px;
+  }
+  .preview :global(.placeholder) {
+    color: var(--muted);
+  }
+  @media (max-width: 860px) {
+    .meta-card {
+      padding: 12px;
+    }
+    textarea {
+      min-height: 40vh;
+    }
+    .preview {
+      min-height: 120px;
+      max-height: none;
+    }
+    .fields .field {
+      flex: 1 1 100%;
+    }
+  }
+</style>

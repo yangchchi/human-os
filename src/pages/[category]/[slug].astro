@@ -1,0 +1,103 @@
+---
+import Base from '../../layouts/Base.astro';
+import Article from '../../components/Article.astro';
+import Icon from '../../components/Icon.astro';
+import { categoryUrl, getCategory, postUrl } from '../../lib/categories';
+import { readingMinutes, renderMarkdown } from '../../lib/markdown';
+import { listPosts, type Post } from '../../lib/posts';
+import { canWrite, formatDate } from '../../lib/site';
+
+export function getStaticPaths() {
+  const posts = listPosts();
+  return posts.map((post) => {
+    const siblings = posts.filter((p) => p.category === post.category);
+    const i = siblings.indexOf(post);
+    return {
+      params: { category: post.category, slug: post.slug },
+      props: { post, newer: siblings[i - 1], older: siblings[i + 1] },
+    };
+  });
+}
+
+const { post, newer, older } = Astro.props as { post: Post; newer?: Post; older?: Post };
+const category = getCategory(post.category)!;
+const { html, toc } = renderMarkdown(post.body);
+---
+
+<Base title={post.title} description={post.summary} current={category.id}>
+  <Article html={html} toc={toc}>
+    <Fragment slot="head">
+      <div class="head-row">
+        <a class="eyebrow back" href={categoryUrl(category.id)}>
+          <Icon name={category.id} />{category.number} · {category.name}
+        </a>
+        {
+          canWrite && (
+            <a class="btn btn-sm edit" href={`/write/?category=${category.id}&slug=${encodeURIComponent(post.slug)}`}>
+              <Icon name="pen" size={14} />
+              编辑
+            </a>
+          )
+        }
+      </div>
+      <h1>{post.title}</h1>
+      {post.rawSummary && <p class="lede">{post.rawSummary}</p>}
+      <div class="meta">
+        <time datetime={post.date}><Icon name="calendar" size={14} />{formatDate(post.date)}</time>
+        <span><Icon name="clock" size={14} />约 {readingMinutes(post.body)} 分钟读完</span>
+      </div>
+      {
+        post.tags.length > 0 && (
+          <ul class="tags">
+            {post.tags.map((tag) => (
+              <li>
+                <a class="tag" href={`${categoryUrl(category.id)}?tag=${encodeURIComponent(tag)}`}>
+                  {tag}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </Fragment>
+    <Fragment slot="foot">
+      {
+        (older || newer) && (
+          <nav class="pager" aria-label="同篇其他文章">
+            {older && (
+              <a href={postUrl(older.category, older.slug)}>
+                <small>
+                  <Icon name="arrowLeft" size={14} />
+                  上一篇
+                </small>
+                {older.title}
+              </a>
+            )}
+            {newer && (
+              <a class="next" href={postUrl(newer.category, newer.slug)}>
+                <small>
+                  下一篇
+                  <Icon name="arrow" size={14} />
+                </small>
+                {newer.title}
+              </a>
+            )}
+          </nav>
+        )
+      }
+    </Fragment>
+  </Article>
+</Base>
+
+<style>
+  .head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .back:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

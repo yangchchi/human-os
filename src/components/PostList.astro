@@ -1,0 +1,42 @@
+---
+import Icon from './Icon.astro';
+import { categoryUrl, getCategory, postUrl } from '../lib/categories';
+import { readingMinutes } from '../lib/markdown';
+import type { Post } from '../lib/posts';
+
+interface Props {
+  posts: Post[];
+  showCategory?: boolean;
+}
+const { posts, showCategory = false } = Astro.props;
+---
+
+<ul class="post-list">
+  {
+    posts.map((post) => (
+      <li class="post-item" data-tags={JSON.stringify(post.tags)}>
+        <div class="post-top">
+          <Icon name={post.category} size={22} />
+          <time datetime={post.date}>{post.date.replaceAll('-', '.')}</time>
+        </div>
+        <h3>
+          <a href={postUrl(post.category, post.slug)}>{post.title}</a>
+        </h3>
+        {post.summary && <p>{post.summary}</p>}
+        <div class="meta">
+          {showCategory && (
+            <a class="cat-link" href={categoryUrl(post.category)}>
+              {getCategory(post.category)?.name}
+            </a>
+          )}
+          <span>
+            <Icon name="clock" size={14} />约 {readingMinutes(post.body)} 分钟
+          </span>
+          {post.tags.map((tag) => (
+            <a href={`${categoryUrl(post.category)}?tag=${encodeURIComponent(tag)}`}>#{tag}</a>
+          ))}
+        </div>
+      </li>
+    ))
+  }
+</ul>

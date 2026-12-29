@@ -1,0 +1,37 @@
+---
+description: 博客文档的整理流程：.origin 存放原始稿件，整理后平铺保存到 content
+alwaysApply: true
+---
+
+# 文档整理流程
+
+- `.origin/` 存放用户新放入的原始文档，网站不读取这里。
+- 用户要求整理文档时，读取 `.origin/` 中对应的稿件，整理格式后保存为 `content/<文件名>.md`。
+- `content/` 不建子目录。各个目录只通过文件头的 `category` 字段区分。
+- 整理时保留原文的观点和内容，只调整结构与格式。
+- 原始稿件保留在 `.origin/`，除非用户要求删除。
+- 如果 `content/` 中已有同名文件，先向用户确认是否覆盖。
+
+## 格式
+
+```markdown
+---
+title: 秩序的代价
+category: cosmos
+date: 2026-12-28
+summary: 一句话摘要
+tags:
+  - 熵增
+---
+
+## 第一节
+
+正文使用 Markdown 书写，从二级标题开始。
+```
+
+- `category`：`cosmos` 宇宙篇、`humanity` 人性篇、`practice` 修行篇、`future` 未来篇、`freedom` 自由篇、`internet` 互联网理论。
+- `date`：`YYYY-MM-DD`，原稿没有日期时用整理当天的日期。
+- `tags`：优先使用 `src/lib/categories.ts` 中该目录的预设标签。
+- 正文不重复文章标题；章节用 `##`，小节用 `###`。
+- 图片保存在 `public/images/`，正文用 `![说明](/images/文件名)` 引用。
+- 保存后运行 `npm run build` 确认文档可以解析。
