@@ -55,6 +55,20 @@ function normalize(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+const AMOUNT = /\d+(?:\.\d+)?(?:[万亿]元?|元)(?:[～~—-]\d+(?:\.\d+)?(?:[万亿]元?|元))?/g;
+
+/** Keep figures such as 500万～1000万元 on one line. Input must already be escaped text. */
+export function wrapAmounts(text: string): string {
+  return text.replace(AMOUNT, (match) => `<span class="nowrap">${match}</span>`);
+}
+
+export function wrapHtmlAmounts(html: string): string {
+  return html
+    .split(/(<[^>]+>)/)
+    .map((part) => (part.startsWith('<') ? part : wrapAmounts(part)))
+    .join('');
+}
+
 export function renderMarkdown(source: string): { html: string; toc: TocItem[] } {
   const headings: TocItem[] = [];
   const used = new Map<string, number>();
@@ -91,7 +105,7 @@ export function renderMarkdown(source: string): { html: string; toc: TocItem[] }
     },
   });
 
-  const html = marked.parse(source, { async: false });
+  const html = wrapHtmlAmounts(marked.parse(source, { async: false }));
   const top = headings.filter((h) => h.depth === 1).length > 1 ? 1 : 2;
   const toc = headings
     .filter((h) => h.depth === top || h.depth === top + 1)

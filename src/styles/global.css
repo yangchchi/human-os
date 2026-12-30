@@ -251,6 +251,7 @@ p {
   border-radius: 32px;
   font-size: 14px;
   line-height: 21px;
+  font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
   transition: background 0.18s, color 0.18s;
@@ -265,6 +266,7 @@ p {
 .nav-count {
   font-size: 12px;
   line-height: 1;
+  font-weight: 600;
   opacity: 0.62;
   font-variant-numeric: tabular-nums;
 }
@@ -667,6 +669,9 @@ button.tag:hover {
   color: var(--ink);
   overflow-wrap: break-word;
 }
+.nowrap {
+  white-space: nowrap;
+}
 .prose > * + * {
   margin-top: 1.1em;
 }
@@ -677,6 +682,9 @@ button.tag:hover {
   margin-top: 2em;
   margin-bottom: 0;
   font-weight: 600;
+  text-wrap: wrap;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 .prose h1 {
   font-size: 1.6em;
@@ -843,6 +851,9 @@ button.tag:hover {
   padding: 5px 10px;
   border-radius: 8px;
   color: var(--muted);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
   transition: color 0.18s, background 0.18s;
 }
 .toc .depth-3 a {

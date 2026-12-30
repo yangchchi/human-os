@@ -1,5 +1,5 @@
 ---
-import type { TocItem } from '../lib/markdown';
+import { escapeHtml, wrapAmounts, type TocItem } from '../lib/markdown';
 
 interface Props {
   html: string;
@@ -24,7 +24,7 @@ const hasToc = toc.length > 1;
           <ol>
             {toc.map((item) => (
               <li class={`depth-${item.depth}`}>
-                <a href={`#${item.id}`}>{item.text}</a>
+                <a href={`#${item.id}`} set:html={wrapAmounts(escapeHtml(item.text))} />
               </li>
             ))}
           </ol>

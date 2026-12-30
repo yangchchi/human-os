@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plainText, readingMinutes, renderMarkdown } from '../src/lib/markdown';
+import { plainText, readingMinutes, renderMarkdown, wrapAmounts } from '../src/lib/markdown';
 
 describe('renderMarkdown', () => {
   it('renders headings with anchors and collects a table of contents', () => {
@@ -34,6 +34,14 @@ describe('renderMarkdown', () => {
     const { html } = renderMarkdown('**重点**\n\n> 引文');
     expect(html).toContain('<strong>重点</strong>');
     expect(html).toContain('<blockquote>');
+  });
+
+  it('keeps money ranges from splitting across lines', () => {
+    const { html, toc } = renderMarkdown('## 500万～1000万元现金\n\n拥有800万现金。');
+    expect(toc[0].text).toBe('500万～1000万元现金');
+    expect(html).toContain('<span class="nowrap">500万～1000万元</span>现金');
+    expect(html).toContain('<span class="nowrap">800万</span>现金');
+    expect(wrapAmounts('2026年')).toBe('2026年');
   });
 
   it('renders markdown images', () => {
